@@ -159,8 +159,10 @@ test('two editors changing different paragraphs both end with the merged documen
 
     // The merged document is the new base: the next save from this tab
     // changes only what it typed, nothing is reverted.
+    // The indicator still reads "saved" from the previous write until this
+    // edit reaches the form state, so wait for the write itself.
     editorReplace($two, 'beta', 'BETA');
-    $this->waitForStatus($two, 'saved');
+    $this->waitForDatabase($two, fn (): bool => editorStored($post) === '<p>ALPHA BETA gamma</p><p>one two THREE</p>', 'the next edit to be stored');
     expect(editorStored($post))->toBe('<p>ALPHA BETA gamma</p><p>one two THREE</p>');
 
     $this->assertNoBrowserErrors($one);
