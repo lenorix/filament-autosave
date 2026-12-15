@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Forms\AutosaveActionForm;
@@ -14,6 +15,26 @@ use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Models\Author;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Models\Comment;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Models\Post;
 use Livewire\Livewire;
+
+/**
+ * The notifications sent so far: Filament 5.12+ keeps them in its mailbox,
+ * earlier versions in the session.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function autosaveSentNotifications(): array
+{
+    if (class_exists(NotificationMailbox::class)) {
+        $mailbox = app(NotificationMailbox::class);
+
+        // Not yet published to the cache within a Livewire test request.
+        $pending = (fn (): array => $this->decodeEntries($this->pendingNotifications))->call($mailbox);
+
+        return [...$pending, ...$mailbox->pull()];
+    }
+
+    return session('filament.notifications', []);
+}
 
 test('a relation manager can opt into an isolated autosave draft', function () {
     $post = Post::create(['title' => 'Post']);
@@ -115,7 +136,7 @@ test('an explicit action flush sends native success effects after the write', fu
         ->assertRedirect('/action-complete');
 
     expect($page->instance()->getMountedAction()->getStatus()->name)->toBe('Success')
-        ->and(collect(session('filament.notifications', []))->pluck('title'))->toContain('Action saved');
+        ->and(collect(autosaveSentNotifications())->pluck('title'))->toContain('Action saved');
 });
 
 test('a table action form persists and undoes its row', function () {

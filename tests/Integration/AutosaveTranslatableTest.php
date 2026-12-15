@@ -34,11 +34,12 @@ test('the translatable concern really re-saves relationships from handleRecordUp
     // `$this->form->getState()`, which saves relationships (one save); 1.x
     // uses `getState(false)` and saves none. Either way this pins that the
     // real concern behaves like the hook the emulated tests stand in for.
-    // Decide by the concern's own code, not a version number: a loop built on
-    // `getState(false)` never saves relationships, one built on `getState()` does.
+    // Decide by the concern's own code, not a version number: only a loop built
+    // on a bare `getState()` saves relationships; `getState(false)` and a plain
+    // `validate()` (lara-zeus 2.2+) never do.
     $method = new ReflectionMethod(TranslatableEditPost::class, 'handleRecordUpdate');
     $source = implode('', array_slice(file($method->getFileName()), $method->getStartLine() - 1, $method->getEndLine() - $method->getStartLine() + 1));
-    $concernSavesRelationships = ! str_contains($source, 'getState(false)');
+    $concernSavesRelationships = str_contains($source, '->getState()');
 
     expect($saves)->toBe($concernSavesRelationships ? 1 : 0);
 });
@@ -116,7 +117,7 @@ test('switching locale and autosaving keeps the other locale intact', function (
     $post = makeTranslatablePost();
 
     Livewire::test(TranslatableEditPost::class, ['record' => $post->getKey()])
-        ->call('setActiveLocale', 'es')
+        ->set('activeLocale', 'es')
         ->assertSet('data.title', 'Hola')
         ->set('data.title', 'Hola de nuevo')
         ->call('autosave')
