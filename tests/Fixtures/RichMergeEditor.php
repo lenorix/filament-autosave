@@ -14,6 +14,7 @@ use Filament\Forms\Components\RichEditor\TipTapExtensions\MergeTagExtension;
 use Filament\Forms\Components\RichEditor\TipTapExtensions\TextColorExtension;
 use Tiptap\Editor;
 use Tiptap\Extensions\StarterKit;
+use Tiptap\Extensions\TextAlign;
 use Tiptap\Marks\Link;
 
 /**
@@ -38,6 +39,11 @@ final class RichMergeEditor
                 new GridExtension,
                 new GridColumnExtension,
                 new TextColorExtension,
+                new TextAlign([
+                    'types' => ['heading', 'paragraph'],
+                    'alignments' => ['start', 'center', 'end', 'justify'],
+                    'defaultAlignment' => 'start',
+                ]),
             ],
         ]);
     }

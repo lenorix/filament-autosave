@@ -8,6 +8,8 @@ use Lenorix\FilamentAutosave\Events\AutosaveConflict;
 use Lenorix\FilamentAutosave\Events\AutosaveSynced;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Forms\RichMergeRecordForm;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Models\PlainRichPost;
+use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Models\Post;
+use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Resources\Browser\BrowserRichMergeEditPost;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Resources\RichMerge\RichMergeEditPost;
 use Lenorix\FilamentAutosave\Tests\Fixtures\Integration\Resources\RichMerge\RichMergeHtmlEditPost;
 use Livewire\Livewire;
@@ -387,4 +389,22 @@ test('a generic form keeps a permanently contended rich field dirty and retries 
     $stop();
     $b->set('data.body', $status['merged']['body'])->call('autosave', ['body' => ['base' => $status['patches']['body']['theirs']]]);
     expect($post->fresh()->body)->toBe('<p>other 2</p><p>mine</p>');
+});
+
+test('a merged rich value reaches the browser the way the editor holds it, custom block label and preview included', function () {
+    $html = '<p>alpha</p><div data-type="customBlock" data-id="callout" data-config="'.e(json_encode(['text' => 'Heads up'])).'"></div><p>beta</p>';
+    $post = Post::create(['title' => 'Post', 'body' => $html]);
+    $page = Livewire::test(BrowserRichMergeEditPost::class, ['record' => $post->getKey()]);
+    $base = $page->get('data.body');
+
+    $post->update(['body' => str_replace('beta', 'BETA', $html)]);
+
+    $ours = $base;
+    $ours['content'][0]['content'][0]['text'] = 'ALPHA';
+    $page->set('data.body', $ours)->call('autosave', ['body' => ['base' => $base]]);
+
+    $block = collect(lastRichStatus($page, 'saved')['merged']['body']['content'])->firstWhere('type', 'customBlock');
+
+    expect($block['attrs'])->toMatchArray(['id' => 'callout', 'label' => 'Callout: Heads up', 'shouldApplyProseStylingToPreview' => false])
+        ->and($block['attrs'])->toHaveKey('preview');
 });

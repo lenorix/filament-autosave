@@ -4,6 +4,7 @@ namespace Lenorix\FilamentAutosave;
 
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\RichEditor\StateCasts\RichEditorStateCast;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
@@ -239,8 +240,19 @@ trait HasAutosaveMerge
     protected function autosaveRichDocument(RichEditor $component, string|array|null $value): array
     {
         $document = $component->getTipTapEditor()->setContent($value ?? ['type' => 'doc', 'content' => []])->getDocument();
+        $document = json_decode((string) json_encode($document), true) ?: ['type' => 'doc', 'content' => []];
 
-        return json_decode((string) json_encode($document), true) ?: ['type' => 'doc', 'content' => []];
+        // The editor's own state carries what Filament derives from a node (a
+        // custom block's label and preview, image URLs, mention labels); a
+        // document without it never equals what the editor reports back, and
+        // every save would read as a new edit.
+        if (method_exists(RichEditorStateCast::class, 'set')) {
+            $hydrated = (new RichEditorStateCast($component))->set($document);
+
+            return json_decode((string) json_encode($hydrated), true) ?: $document;
+        }
+
+        return $document;
     }
 
     /**
